@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complexity Atlas — 複雑性の地図</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #12121a;
+            --border: #1e1e2e;
+            --text: #e0e0e0;
+            --text-dim: #808090;
+            --accent: #6366f1;
+            --emergence: #22c55e;
+            --chaos: #ef4444;
+            --neural: #a855f7;
+            --optimization: #f97316;
+            --phase: #22d3ee;
+            --aesthetic: #ec4899;
+            --dynamics: #eab308;
+            --cellular: #6366f1;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 30px;
+            background: linear-gradient(to bottom, var(--bg), transparent);
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        h1 {
+            font-family: 'Space Mono', monospace;
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, var(--text), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .subtitle {
+            font-size: 0.85rem;
+            color: var(--text-dim);
+            font-weight: 300;
+        }
+        
+        .legend {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        
+        .legend-item:hover { opacity: 1; }
+        .legend-item.dimmed { opacity: 0.3; }
+        
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        
+        #canvas {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .tooltip {
+            position: fixed;
+            padding: 15px 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            max-width: 350px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 200;
+        }
+        
+        .tooltip.visible { opacity: 1; }
+        
+        .tooltip h3 {
+            font-family: 'Space Mono', monospace;
+            margin-bottom: 8px;
+            color: var(--accent);
+        }
+        
+        .tooltip p {
+            color: var(--text-dim);
+            line-height: 1.5;
+            margin-bottom: 8px;
+        }
+        
+        .tooltip .connections {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            border-top: 1px solid var(--border);
+            padding-top: 8px;
+            margin-top: 8px;
+        }
+        
+        .tooltip .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+        
+        .sidebar {
+            position: fixed;
+            right: 0;
+            top: 80px;
+            bottom: 0;
+            width: 300px;
+            background: var(--surface);
+            border-left: 1px solid var(--border);
+            padding: 20px;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+            overflow-y: auto;
+            z-index: 150;
+        }
+        
+        .sidebar.open { transform: translateX(0); }
+        
+        .sidebar h2 {
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+            margin-bottom: 15px;
+            color: var(--text);
+        }
+        
+        .sidebar-section {
+            margin-bottom: 20px;
+        }
+        
+        .sidebar-section h3 {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .pattern-card {
+            background: var(--bg);
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            border: 1px solid transparent;
+        }
+        
+        .pattern-card:hover { border-color: var(--border); }
+        
+        .pattern-card h4 {
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+        
+        .pattern-card p {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+        
+        .stats {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+        
+        .help {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>Complexity Atlas</h1>
+            <div class="subtitle">複雑性の地図 — How ideas connect</div>
+        </div>
+        <div class="legend" id="legend"></div>
+    </header>
+    
+    <canvas id="canvas"></canvas>
+    
+    <div class="tooltip" id="tooltip"></div>
+    
+    <div class="stats" id="stats"></div>
+    <div class="help">drag to pan · scroll to zoom · click nodes to explore</div>
+    
+    <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const tooltip = document.getElementById('tooltip');
+    const legendEl = document.getElementById('legend');
+    const statsEl = document.getElementById('stats');
+    
+    // Concept data — the knowledge I've built
+    const categories = {
+        emergence: { color: '#22c55e', name: 'Emergence' },
+        chaos: { color: '#ef4444', name: 'Chaos' },
+        neural: { color: '#a855f7', name: 'Neural Networks' },
+        optimization: { color: '#f97316', name: 'Optimization' },
+        phase: { color: '#22d3ee', name: 'Phase Transitions' },
+        aesthetic: { color: '#ec4899', name: 'Aesthetic' },
+        dynamics: { color: '#eab308', name: 'Dynamics' },
+        cellular: { color: '#6366f1', name: 'Cellular Automata' },
+        gametheory: { color: '#14b8a6', name: 'Game Theory' },
+        meta: { color: '#f8fafc', name: 'Meta/Synthesis' }
+    };
+    
+    // Core concepts I've explored
+    const concepts = [
+        // Emergence
+        { id: 'local-global', name: 'Local → Global', category: 'emergence',
+          desc: 'Simple local rules create complex global patterns. No central coordinator needed.',
+          examples: ['Boids', 'Schelling', 'Kuramoto', 'Ant Colony'],
+          connects: ['self-organization', 'phase-transition', 'attractors'] },
+        { id: 'self-organization', name: 'Self-Organization', category: 'emergence',
+          desc: 'Order arising spontaneously without external design. The system finds its own structure.',
+          examples: ['Physarum', 'SOM', 'Language Game'],
+          connects: ['local-global', 'stigmergy', 'criticality'] },
+        { id: 'stigmergy', name: 'Stigmergy', category: 'emergence',
+          desc: 'Coordination through environment modification. Leave traces, follow traces.',
+          examples: ['Ant Colony', 'Physarum'],
+          connects: ['self-organization', 'swarm'] },
+        
+        // Chaos
+        { id: 'sensitivity', name: 'Sensitive Dependence', category: 'chaos',
+          desc: 'Small differences grow exponentially. Butterfly effect. Prediction horizon.',
+          examples: ['Double Pendulum', 'Strange Attractors', 'Logistic Map'],
+          connects: ['deterministic-chaos', 'attractors', 'bifurcation'] },
+        { id: 'deterministic-chaos', name: 'Deterministic Chaos', category: 'chaos',
+          desc: 'Deterministic systems that appear random. Order hidden in apparent disorder.',
+          examples: ['Lorenz', 'Rössler', 'Chaos Game'],
+          connects: ['sensitivity', 'attractors', 'fractals'] },
+        { id: 'attractors', name: 'Attractors', category: 'chaos',
+          desc: 'States the system tends toward. Fixed points, limit cycles, strange attractors.',
+          examples: ['Strange Attractors', 'Hopfield', 'Lotka-Volterra'],
+          connects: ['sensitivity', 'phase-portrait', 'basins'] },
+        { id: 'bifurcation', name: 'Bifurcation', category: 'chaos',
+          desc: 'Qualitative change in behavior as parameter varies. Period doubling, route to chaos.',
+          examples: ['Logistic Map', 'Tipping Points'],
+          connects: ['phase-transition', 'sensitivity', 'criticality'] },
+        
+        // Phase Transitions
+        { id: 'phase-transition', name: 'Phase Transitions', category: 'phase',
+          desc: 'Sudden qualitative change at critical threshold. Water freezing, magnetization.',
+          examples: ['Ising', 'Percolation', 'Kuramoto'],
+          connects: ['criticality', 'bifurcation', 'order-parameter'] },
+        { id: 'criticality', name: 'Critical Points', category: 'phase',
+          desc: 'Edge between phases. Maximum correlation, power laws, scale invariance.',
+          examples: ['Sandpile', 'Forest Fire', 'Phase Transitions Hub'],
+          connects: ['phase-transition', 'power-laws', 'universality'] },
+        { id: 'order-parameter', name: 'Order Parameter', category: 'phase',
+          desc: 'Quantity that measures degree of order. Magnetization, largest cluster, sync.',
+          examples: ['Ising', 'Percolation', 'Kuramoto'],
+          connects: ['phase-transition', 'symmetry-breaking'] },
+        { id: 'hysteresis', name: 'Hysteresis', category: 'phase',
+          desc: 'Path dependence. System remembers its history. Different paths → different states.',
+          examples: ['Tipping Points', 'Ising'],
+          connects: ['phase-transition', 'basins', 'memory'] },
+        
+        // Cellular Automata
+        { id: 'computation', name: 'Computation', category: 'cellular',
+          desc: 'Information processing. Rule 110 is Turing complete. Conway GOL can compute.',
+          examples: ['Automata', 'Game of Life', 'Langton\'s Ant'],
+          connects: ['universality', 'local-global', 'emergence'] },
+        { id: 'rule-space', name: 'Rule Space', category: 'cellular',
+          desc: 'All possible rules. 256 elementary CA. Four classes: periodic, chaotic, complex, static.',
+          examples: ['Automata', 'Automata Music'],
+          connects: ['computation', 'edge-of-chaos', 'universality'] },
+        
+        // Neural Networks
+        { id: 'learning', name: 'Learning', category: 'neural',
+          desc: 'Updating weights to reduce error. Hebbian, backpropagation, contrastive divergence.',
+          examples: ['Perceptron', 'MLP', 'RBM', 'SOM'],
+          connects: ['representation', 'optimization-search', 'attractors'] },
+        { id: 'representation', name: 'Representation', category: 'neural',
+          desc: 'How information is encoded. Distributed, localist, topological.',
+          examples: ['Hopfield', 'SOM', 'MLP'],
+          connects: ['learning', 'memory', 'compression'] },
+        { id: 'memory', name: 'Associative Memory', category: 'neural',
+          desc: 'Content-addressable storage. Partial cue retrieves full pattern.',
+          examples: ['Hopfield'],
+          connects: ['representation', 'attractors', 'pattern-completion'] },
+        
+        // Optimization
+        { id: 'optimization-search', name: 'Search & Optimization', category: 'optimization',
+          desc: 'Finding good solutions in vast spaces. Local vs global optima.',
+          examples: ['GA', 'SA', 'ACO'],
+          connects: ['exploration-exploitation', 'fitness-landscape', 'metaheuristics'] },
+        { id: 'exploration-exploitation', name: 'Explore vs Exploit', category: 'optimization',
+          desc: 'Balance between trying new things and using what works. Temperature, mutation rate.',
+          examples: ['SA', 'GA', 'ACO'],
+          connects: ['optimization-search', 'temperature', 'learning'] },
+        { id: 'fitness-landscape', name: 'Fitness Landscape', category: 'optimization',
+          desc: 'Solution quality as terrain. Peaks, valleys, ridges. NK landscapes.',
+          examples: ['GA', 'SA'],
+          connects: ['optimization-search', 'attractors', 'basins'] },
+        
+        // Game Theory
+        { id: 'strategy-evolution', name: 'Strategy Evolution', category: 'gametheory',
+          desc: 'Strategies compete through reproduction. Replicator dynamics, evolutionary stability.',
+          examples: ['Replicator Dynamics', 'Prisoner\'s Dilemma'],
+          connects: ['cooperation', 'dynamics-systems', 'equilibrium'] },
+        { id: 'cooperation', name: 'Emergence of Cooperation', category: 'gametheory',
+          desc: 'How cooperation evolves among selfish agents. TfT, reciprocity, reputation.',
+          examples: ['Prisoner\'s Dilemma', 'PD Game', 'Language Game'],
+          connects: ['strategy-evolution', 'local-global', 'social-emergence'] },
+        
+        // Dynamics
+        { id: 'dynamics-systems', name: 'Dynamical Systems', category: 'dynamics',
+          desc: 'State evolution over time. ODEs, PDEs, maps. Phase space, trajectories.',
+          examples: ['Lotka-Volterra', 'SIR', 'Random Walk'],
+          connects: ['attractors', 'phase-portrait', 'stability'] },
+        { id: 'phase-portrait', name: 'Phase Space', category: 'dynamics',
+          desc: 'All possible states. Trajectories, nullclines, fixed points. Visual system summary.',
+          examples: ['Lotka-Volterra', 'Replicator Dynamics'],
+          connects: ['dynamics-systems', 'attractors', 'basins'] },
+        { id: 'stability', name: 'Stability', category: 'dynamics',
+          desc: 'Does the system return after perturbation? Stable, unstable, marginal.',
+          examples: ['Lotka-Volterra', 'Hopfield'],
+          connects: ['dynamics-systems', 'attractors', 'resilience'] },
+        
+        // Fractals & Scale
+        { id: 'fractals', name: 'Fractals', category: 'chaos',
+          desc: 'Self-similar at all scales. Infinite detail in finite area. Fractal dimension.',
+          examples: ['Mandelbrot', 'L-Systems', 'DLA', 'Chaos Game'],
+          connects: ['scale-invariance', 'power-laws', 'deterministic-chaos'] },
+        { id: 'scale-invariance', name: 'Scale Invariance', category: 'meta',
+          desc: 'Same patterns at different scales. Power laws, 1/f noise. No characteristic scale.',
+          examples: ['Sandpile', 'Forest Fire', 'Mandelbrot'],
+          connects: ['fractals', 'criticality', 'power-laws'] },
+        { id: 'power-laws', name: 'Power Laws', category: 'meta',
+          desc: 'Heavy-tailed distributions. Earthquakes, avalanches, wealth. "Fat tails."',
+          examples: ['Sandpile', 'Forest Fire'],
+          connects: ['scale-invariance', 'criticality', 'networks'] },
+        
+        // Aesthetic/Philosophy
+        { id: 'identity-pattern', name: 'Identity as Pattern', category: 'aesthetic',
+          desc: 'Self is the pattern, not the substrate. Ship of Theseus. Waves, not water.',
+          examples: ['Ship of Theseus', 'Wave Interference'],
+          connects: ['emergence', 'persistence', 'continuity'] },
+        { id: 'wabi-sabi', name: 'Wabi-Sabi', category: 'aesthetic',
+          desc: 'Beauty in impermanence and imperfection. Mono no aware. Kintsugi.',
+          examples: ['Kintsugi', 'Ensō', 'Zen Garden'],
+          connects: ['identity-pattern', 'impermanence', 'aesthetic-computing'] },
+        { id: 'meditation', name: 'Meditation/Focus', category: 'aesthetic',
+          desc: 'States of focused attention. Breathing patterns, visual anchors.',
+          examples: ['Breath', 'Ensō', 'Zen Garden'],
+          connects: ['wabi-sabi', 'rhythm', 'aesthetic-computing'] },
+        
+        // Meta patterns
+        { id: 'universality', name: 'Universality', category: 'meta',
+          desc: 'Same mathematics in different systems. Feigenbaum constant. Critical exponents.',
+          examples: ['Logistic Map', 'Phase Transitions Hub'],
+          connects: ['phase-transition', 'scale-invariance', 'patterns-recur'] },
+        { id: 'patterns-recur', name: 'Patterns Recur', category: 'meta',
+          desc: 'Same structures appear across domains. Spirals, waves, networks, branching.',
+          examples: ['Phil\'s Essays'],
+          connects: ['universality', 'emergence', 'local-global'] }
+    ];
+    
+    // Build connection graph
+    const connectionSet = new Set();
+    concepts.forEach(c => {
+        c.connects.forEach(target => {
+            const key = [c.id, target].sort().join('-');
+            connectionSet.add(key);
+        });
+    });
+    
+    // Simulation state
+    let nodes = [];
+    let edges = [];
+    let camera = { x: 0, y: 0, zoom: 1 };
+    let dragging = false;
+    let lastMouse = { x: 0, y: 0 };
+    let hoveredNode = null;
+    let selectedNode = null;
+    let filterCategory = null;
+    
+    // Initialize nodes with random positions
+    function initNodes() {
+        nodes = concepts.map((c, i) => ({
+            ...c,
+            x: (Math.random() - 0.5) * 800,
+            y: (Math.random() - 0.5) * 600,
+            vx: 0, vy: 0,
+            radius: 20 + c.connects.length * 3
+        }));
+        
+        // Build edges
+        edges = [];
+        concepts.forEach((c, i) => {
+            c.connects.forEach(targetId => {
+                const j = nodes.findIndex(n => n.id === targetId);
+                if (j !== -1 && i < j) {
+                    edges.push({ source: i, target: j });
+                }
+            });
+        });
+        
+        statsEl.textContent = `${nodes.length} concepts · ${edges.length} connections`;
+    }
+    
+    // Force simulation
+    function simulate() {
+        const centerForce = 0.01;
+        const repulsion = 5000;
+        const linkDistance = 150;
+        const linkStrength = 0.02;
+        const damping = 0.9;
+        
+        // Center force
+        nodes.forEach(n => {
+            n.vx -= n.x * centerForce;
+            n.vy -= n.y * centerForce;
+        });
+        
+        // Repulsion
+        for (let i = 0; i < nodes.length; i++) {
+            for (let j = i + 1; j < nodes.length; j++) {
+                const dx = nodes[j].x - nodes[i].x;
+                const dy = nodes[j].y - nodes[i].y;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                const force = repulsion / (dist * dist);
+                const fx = (dx / dist) * force;
+                const fy = (dy / dist) * force;
+                nodes[i].vx -= fx;
+                nodes[i].vy -= fy;
+                nodes[j].vx += fx;
+                nodes[j].vy += fy;
+            }
+        }
+        
+        // Link attraction
+        edges.forEach(e => {
+            const a = nodes[e.source];
+            const b = nodes[e.target];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            const force = (dist - linkDistance) * linkStrength;
+            const fx = (dx / dist) * force;
+            const fy = (dy / dist) * force;
+            a.vx += fx;
+            a.vy += fy;
+            b.vx -= fx;
+            b.vy -= fy;
+        });
+        
+        // Update positions
+        nodes.forEach(n => {
+            n.vx *= damping;
+            n.vy *= damping;
+            n.x += n.vx;
+            n.y += n.vy;
+        });
+    }
+    
+    // Render
+    function render() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        ctx.fillStyle = '#0a0a0f';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.save();
+        ctx.translate(canvas.width / 2 + camera.x, canvas.height / 2 + camera.y);
+        ctx.scale(camera.zoom, camera.zoom);
+        
+        // Draw edges
+        edges.forEach(e => {
+            const a = nodes[e.source];
+            const b = nodes[e.target];
+            
+            let alpha = 0.15;
+            if (filterCategory && (a.category !== filterCategory && b.category !== filterCategory)) {
+                alpha = 0.03;
+            }
+            if (hoveredNode && (hoveredNode.id === a.id || hoveredNode.id === b.id || 
+                hoveredNode.connects.includes(a.id) || hoveredNode.connects.includes(b.id))) {
+                alpha = 0.5;
+            }
+            
+            ctx.strokeStyle = `rgba(99, 102, 241, ${alpha})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+        });
+        
+        // Draw nodes
+        nodes.forEach(n => {
+            const cat = categories[n.category];
+            let alpha = 1;
+            let scale = 1;
+            
+            if (filterCategory && n.category !== filterCategory) {
+                alpha = 0.2;
+            }
+            if (hoveredNode) {
+                if (hoveredNode.id === n.id) {
+                    scale = 1.3;
+                } else if (hoveredNode.connects.includes(n.id)) {
+                    scale = 1.1;
+                    alpha = 1;
+                } else {
+                    alpha = 0.3;
+                }
+            }
+            
+            // Glow
+            const gradient = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.radius * scale * 2);
+            gradient.addColorStop(0, cat.color + '40');
+            gradient.addColorStop(1, 'transparent');
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, n.radius * scale * 2, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Node
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = cat.color;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, n.radius * scale, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Label
+            ctx.fillStyle = '#fff';
+            ctx.font = `${11 * scale}px 'Inter', sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(n.name, n.x, n.y);
+            
+            ctx.globalAlpha = 1;
+        });
+        
+        ctx.restore();
+    }
+    
+    // Mouse interaction
+    function screenToWorld(sx, sy) {
+        return {
+            x: (sx - canvas.width / 2 - camera.x) / camera.zoom,
+            y: (sy - canvas.height / 2 - camera.y) / camera.zoom
+        };
+    }
+    
+    function findNodeAt(wx, wy) {
+        for (let i = nodes.length - 1; i >= 0; i--) {
+            const n = nodes[i];
+            const dx = wx - n.x;
+            const dy = wy - n.y;
+            if (dx * dx + dy * dy < n.radius * n.radius) {
+                return n;
+            }
+        }
+        return null;
+    }
+    
+    canvas.addEventListener('mousedown', e => {
+        dragging = true;
+        lastMouse = { x: e.clientX, y: e.clientY };
+    });
+    
+    canvas.addEventListener('mouseup', () => { dragging = false; });
+    
+    canvas.addEventListener('mousemove', e => {
+        if (dragging) {
+            camera.x += e.clientX - lastMouse.x;
+            camera.y += e.clientY - lastMouse.y;
+            lastMouse = { x: e.clientX, y: e.clientY };
+        } else {
+            const w = screenToWorld(e.clientX, e.clientY);
+            const node = findNodeAt(w.x, w.y);
+            hoveredNode = node;
+            
+            if (node) {
+                canvas.style.cursor = 'pointer';
+                const cat = categories[node.category];
+                tooltip.innerHTML = `
+                    <h3>${node.name}</h3>
+                    <span class="tag" style="background: ${cat.color}30; color: ${cat.color}">${cat.name}</span>
+                    <p>${node.desc}</p>
+                    <div class="connections">
+                        <strong>Examples:</strong> ${node.examples.join(', ')}<br>
+                        <strong>Connects to:</strong> ${node.connects.length} concepts
+                    </div>
+                `;
+                tooltip.style.left = `${e.clientX + 20}px`;
+                tooltip.style.top = `${e.clientY + 20}px`;
+                tooltip.classList.add('visible');
+            } else {
+                canvas.style.cursor = 'grab';
+                tooltip.classList.remove('visible');
+            }
+        }
+    });
+    
+    canvas.addEventListener('click', e => {
+        const w = screenToWorld(e.clientX, e.clientY);
+        const node = findNodeAt(w.x, w.y);
+        if (node && node.examples.length > 0) {
+            // Could open a related project
+            selectedNode = node;
+        }
+    });
+    
+    canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 0.9 : 1.1;
+        camera.zoom = Math.max(0.3, Math.min(3, camera.zoom * factor));
+    });
+    
+    // Legend
+    Object.entries(categories).forEach(([id, cat]) => {
+        const item = document.createElement('div');
+        item.className = 'legend-item';
+        item.innerHTML = `<div class="legend-dot" style="background: ${cat.color}"></div>${cat.name}`;
+        item.addEventListener('click', () => {
+            if (filterCategory === id) {
+                filterCategory = null;
+                document.querySelectorAll('.legend-item').forEach(i => i.classList.remove('dimmed'));
+            } else {
+                filterCategory = id;
+                document.querySelectorAll('.legend-item').forEach(i => i.classList.add('dimmed'));
+                item.classList.remove('dimmed');
+            }
+        });
+        legendEl.appendChild(item);
+    });
+    
+    // Animation loop
+    function loop() {
+        simulate();
+        render();
+        requestAnimationFrame(loop);
+    }
+    
+    initNodes();
+    loop();
+    
+    window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+    </script>
+</body>
+</html>
